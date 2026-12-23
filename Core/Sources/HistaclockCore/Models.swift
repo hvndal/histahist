@@ -2,13 +2,6 @@ import Foundation
 
 public enum Cooling: String, Codable, CaseIterable, Sendable {
     case shallowTubs, inThePot, iceBath
-    public var label: String {
-        switch self {
-        case .shallowTubs: "Shallow tubs"
-        case .inThePot: "In the pot"
-        case .iceBath: "Ice bath"
-        }
-    }
 }
 
 public enum Storage: String, Codable, Sendable { case fridge, freezer }
@@ -52,18 +45,30 @@ public struct Dish: Codable, Equatable, Identifiable, Sendable {
     }
 
     public var storage: Storage { segments.last?.storage ?? .fridge }
-    public var title: String { tubs > 1 ? "\(name) × \(tubs)" : name }
+}
+
+/// The check-in factors that ship with the app. The raw values are saved in the journal, so never change them.
+public enum BuiltInFactor: String, CaseIterable, Sendable {
+    case poorSleep, stress, period, nightShift, alcohol, fragrance
+
+    /// Version 0.1 saved the English labels instead of ids.
+    static let legacy: [String: BuiltInFactor] = [
+        "Poor sleep": .poorSleep, "Stress": .stress, "Period": .period,
+        "Night shift": .nightShift, "Alcohol": .alcohol, "Fragrance": .fragrance,
+    ]
+}
+
+/// A check-in factor as saved: a built-in id, or "custom:" followed by the name the person typed.
+public enum Factor {
+    static let customPrefix = "custom:"
+    public static func custom(_ name: String) -> String { customPrefix + name }
+    public static func customName(_ id: String) -> String? {
+        id.hasPrefix(customPrefix) ? String(id.dropFirst(customPrefix.count)) : nil
+    }
 }
 
 public enum Mood: String, Codable, CaseIterable, Sendable {
     case fine, off, flare
-    public var label: String {
-        switch self {
-        case .fine: "Fine"
-        case .off: "A bit off"
-        case .flare: "Flare"
-        }
-    }
 }
 
 public struct CheckIn: Codable, Equatable, Identifiable, Sendable {
@@ -76,6 +81,16 @@ public struct CheckIn: Codable, Equatable, Identifiable, Sendable {
         self.date = date
         self.mood = mood
         self.factors = factors
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        date = try values.decode(Date.self, forKey: .date)
+        mood = try values.decode(Mood.self, forKey: .mood)
+        factors = try values.decode([String].self, forKey: .factors).map {
+            BuiltInFactor.legacy[$0]?.rawValue ?? $0
+        }
     }
 }
 

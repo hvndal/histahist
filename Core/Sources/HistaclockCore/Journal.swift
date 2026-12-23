@@ -17,13 +17,83 @@ public struct Hunch: Equatable, Sendable {
     }
 }
 
+public struct FinishReceipt: Equatable, Sendable {
+    public let closedID: UUID
+    public let sourceID: UUID
+}
+
 /// Everything the app stores. It stays on the phone.
 public struct Journal: Codable, Equatable, Sendable {
     public var dishes: [Dish] = []
     public var checkIns: [CheckIn] = []
     public var foods: [Food] = []
+    public var customFactors: [String] = []
+
+    public static let maxFactorLength = 30
 
     public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        dishes = try values.decode([Dish].self, forKey: .dishes)
+        checkIns = try values.decode([CheckIn].self, forKey: .checkIns)
+        foods = try values.decode([Food].self, forKey: .foods)
+        // Added after version 0.1.
+        customFactors = try values.decodeIfPresent([String].self, forKey: .customFactors) ?? []
+    }
+
+    /// The fridge dish to eat next. Dishes marked freeze or toss are never suggested.
+    public func eatFirst(at now: Date) -> Dish? {
+        openDishes(at: now).first {
+            $0.storage == .fridge && HistaClock.read($0, at: now).band != .toss
+        }
+    }
+
+    /// Finished dishes, newest first.
+    public var history: [Dish] {
+        dishes.filter { $0.outcome != nil }
+            .sorted { ($0.closedAt ?? .distantPast) > ($1.closedAt ?? .distantPast) }
+    }
+
+    public func isFlareDay(_ date: Date, calendar: Calendar = .current) -> Bool {
+        checkIns.contains { $0.mood == .flare && calendar.isDate($0.date, inSameDayAs: date) }
+    }
+
+    /// Returns false for an empty name or one already in the list.
+    @discardableResult
+    public mutating func addCustomFactor(_ name: String) -> Bool {
+        let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxFactorLength))
+        guard !trimmed.isEmpty,
+              !customFactors.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) else { return false }
+        customFactors.append(trimmed)
+        return true
+    }
+
+    /// Stops offering a factor. Past check-ins keep it.
+    public mutating func removeCustomFactor(_ name: String) {
+        customFactors.removeAll { $0 == name }
+    }
+
+    /// Corrects the name and times of an open dish.
+    @discardableResult
+    public mutating func editDish(_ id: UUID, name: String, cookingEnded: Date, cooling: Cooling,
+                                  leftOutHours: Double, approximate: Bool) -> Bool {
+        guard let i = dishes.firstIndex(where: { $0.id == id }), dishes[i].outcome == nil,
+              !dishes[i].segments.isEmpty else { return false }
+        var dish = dishes[i]
+        dish.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        dish.cookingEnded = cookingEnded
+        dish.cooling = cooling
+        dish.leftOutHours = leftOutHours
+        dish.approximate = approximate
+        dish.segments[0].start = cookingEnded.addingTimeInterval(leftOutHours * 3600)
+        // Later moves can't come before the dish was first stored.
+        for index in dish.segments.indices.dropFirst() {
+            dish.segments[index].start = max(dish.segments[index].start, dish.segments[index - 1].start)
+        }
+        dishes[i] = dish
+        return true
+    }
 
     public func openDishes(at now: Date) -> [Dish] {
         dishes.filter { $0.outcome == nil }.sorted {
@@ -37,7 +107,7 @@ public struct Journal: Codable, Equatable, Sendable {
                                    approximate: Bool, fridgeTubs: Int, freezerTubs: Int) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         for (tubs, storage) in [(fridgeTubs, Storage.fridge), (freezerTubs, Storage.freezer)] where tubs > 0 {
-            dishes.append(Dish(name: trimmed.isEmpty ? "New batch" : trimmed, cookingEnded: cookingEnded,
+            dishes.append(Dish(name: trimmed, cookingEnded: cookingEnded,
                                leftOutHours: leftOutHours, cooling: cooling, approximate: approximate,
                                tubs: tubs, storage: storage))
         }
@@ -54,9 +124,10 @@ public struct Journal: Codable, Equatable, Sendable {
         return true
     }
 
-    /// Takes one tub out of a dish as eaten or tossed.
-    public mutating func finishTub(_ id: UUID, tossed: Bool, at now: Date) {
-        guard let i = dishes.firstIndex(where: { $0.id == id }), dishes[i].outcome == nil else { return }
+    /// Takes one tub out of a dish as eaten or tossed. Keep the receipt to undo it.
+    @discardableResult
+    public mutating func finishTub(_ id: UUID, tossed: Bool, at now: Date) -> FinishReceipt? {
+        guard let i = dishes.firstIndex(where: { $0.id == id }), dishes[i].outcome == nil else { return nil }
         var done = dishes[i]
         done.tubs = 1
         done.closedAt = now
@@ -68,6 +139,26 @@ public struct Journal: Codable, Equatable, Sendable {
         } else {
             dishes[i] = done
         }
+        return FinishReceipt(closedID: done.id, sourceID: id)
+    }
+
+    /// Puts a finished tub back, leaving any later changes to other data alone.
+    @discardableResult
+    public mutating func undoFinish(_ receipt: FinishReceipt) -> Bool {
+        guard let closed = dishes.firstIndex(where: { $0.id == receipt.closedID && $0.outcome != nil }) else { return false }
+        let tub = dishes[closed]
+        if receipt.sourceID != receipt.closedID,
+           let source = dishes.firstIndex(where: { $0.id == receipt.sourceID && $0.outcome == nil }),
+           dishes[source].segments == tub.segments, dishes[source].name == tub.name,
+           dishes[source].cookingEnded == tub.cookingEnded, dishes[source].cooling == tub.cooling,
+           dishes[source].leftOutHours == tub.leftOutHours {
+            dishes[source].tubs += tub.tubs
+            dishes.remove(at: closed)
+        } else {
+            dishes[closed].outcome = nil
+            dishes[closed].closedAt = nil
+        }
+        return true
     }
 
     /// Looks at food eaten on the day of a check-in or the day before. The worst mood of a day wins.

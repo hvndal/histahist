@@ -5,41 +5,108 @@ struct CheckInView: View {
     @Environment(Store.self) private var store
     @State private var factors: Set<String> = []
     @State private var flare = false
-    private let options = ["Poor sleep", "Stress", "Period", "Night shift", "Alcohol", "Fragrance"]
+
+    /// Saved ids with the words to show for them.
+    private var options: [(id: String, label: String)] {
+        BuiltInFactor.allCases.map { ($0.rawValue, $0.label) }
+            + store.journal.customFactors.map { (Factor.custom($0), $0) }
+    }
 
     var body: some View {
         Group {
             // The food eaten is deliberately not shown, so it can't steer the answer.
-            Text("How do you feel right now?").font(.title2.weight(.semibold))
-            Text("Anything else going on? Pick these first.").font(.footnote.weight(.semibold)).foregroundStyle(Color.muted)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 120))], alignment: .leading) {
-                ForEach(options, id: \.self) { option in
-                    Chip(label: option, selected: factors.contains(option)) { factors.formSymmetricDifference([option]) }
+            Text(String(localized: "Anything else going on? Pick these first.")).sectionHeading()
+            FlowLayout {
+                ForEach(options, id: \.id) { option in
+                    Chip(label: option.label, selected: factors.contains(option.id)) {
+                        factors.formSymmetricDifference([option.id])
+                    }
                 }
             }
+            NavigationLink { FactorsView() } label: {
+                Label(String(localized: "Add or remove your own"), systemImage: "plus.circle")
+                    .font(.subheadline.weight(.bold)).frame(minHeight: 44)
+            }
+            Text(String(localized: "Then tap how you feel.")).sectionHeading()
             ForEach(Mood.allCases, id: \.self) { mood in
-                Button(mood.label) { log(mood) }.buttonStyle(SecondaryButton())
+                Button { log(mood) } label: { Label(mood.label, systemImage: mood.symbol) }
+                    .buttonStyle(SecondaryButton())
             }
         }
-        .page("Check in")
-        .fullScreenCover(isPresented: $flare) {
-            VStack(spacing: 20) {
-                Text("Flare logged.").font(.title2.weight(.semibold))
-                Text("Rest. We won't ask anything else today.")
-                Button("Close") { flare = false }.buttonStyle(.bordered)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(0x0B1210))
-            .foregroundStyle(Color(0xC9D3CF))
-            .tint(Color(0xC9D3CF))
-        }
+        .page(String(localized: "Check in"), heading: String(localized: "How do you feel right now?"))
+        .fullScreenCover(isPresented: $flare) { FlareView() }
     }
 
     private func log(_ mood: Mood) {
-        store.update(mood == .flare ? nil : "Logged: \(mood.label.lowercased()).") {
-            $0.checkIns.append(CheckIn(date: .now, mood: mood, factors: factors.sorted()))
+        // Only keep factors that are still offered.
+        let picked = factors.intersection(options.map(\.id)).sorted()
+        // A flare gets no toast and no success haptic.
+        let saved = store.update(mood == .flare ? nil : String(localized: "Check-in saved."), haptic: mood != .flare) {
+            $0.checkIns.append(CheckIn(date: .now, mood: mood, factors: picked))
         }
+        guard saved else { return }
         factors = []
         flare = mood == .flare
+    }
+}
+
+/// Quiet and dark on purpose: no mascot, no motion, nothing more to answer.
+private struct FlareView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: Space.page) {
+                Text(String(localized: "Flare logged.")).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Text(String(localized: "Rest. We won't ask anything else today."))
+                Text(String(localized: "If you feel seriously unwell or have trouble breathing, call your emergency number."))
+                    .font(.footnote)
+                Button(String(localized: "Close")) { dismiss() }.buttonStyle(.bordered).controlSize(.large)
+            }
+            .multilineTextAlignment(.center)
+            .padding(32)
+            .containerRelativeFrame(.vertical, alignment: .center)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(0x0B1210))
+        .foregroundStyle(Color(0xC9D3CF))
+        .tint(Color(0xC9D3CF))
+        .fontDesign(.rounded)
+        .preferredColorScheme(.dark)
+    }
+}
+
+struct FactorsView: View {
+    @Environment(Store.self) private var store
+    @State private var newFactor = ""
+
+    var body: some View {
+        Group {
+            Text(String(localized: "Your own factors appear beside the built-in ones. Removing one keeps it in past check-ins."))
+                .font(.subheadline)
+            ForEach(store.journal.customFactors, id: \.self) { name in
+                HStack {
+                    Text(name).frame(maxWidth: .infinity, alignment: .leading)
+                    Button(role: .destructive) {
+                        store.update { $0.removeCustomFactor(name) }
+                    } label: {
+                        Image(systemName: "trash").frame(minWidth: 44, minHeight: 44)
+                    }
+                    .accessibilityLabel(String(localized: "Remove \(name)"))
+                }
+                .card()
+            }
+            HStack {
+                TextField(String(localized: "New factor"), text: $newFactor).onSubmit(add)
+                Button(String(localized: "Add"), action: add).frame(minWidth: 44, minHeight: 44)
+            }
+            .card()
+        }
+        .page(String(localized: "Your factors"))
+    }
+
+    private func add() {
+        store.update { $0.addCustomFactor(newFactor) }
+        newFactor = ""
     }
 }

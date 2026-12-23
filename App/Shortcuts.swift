@@ -12,12 +12,22 @@ struct BatchDoneIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let store = Store.shared
-        guard !store.loadFailed else { return .result(dialog: "I couldn't read your saved data. Open Histaclock.") }
-        store.update {
+        guard !store.loadFailed else {
+            return .result(dialog: IntentDialog(LocalizedStringResource("I couldn't read your saved data. Open \(AppInfo.name).")))
+        }
+        guard fridgeTubs + freezerTubs > 0 else {
+            return .result(dialog: IntentDialog(LocalizedStringResource("No tubs, so nothing was saved.")))
+        }
+        let saved = store.update {
             $0.saveBatch(name: dish, cookingEnded: .now, cooling: .shallowTubs, leftOutHours: 0,
                          approximate: false, fridgeTubs: fridgeTubs, freezerTubs: freezerTubs)
         }
-        return .result(dialog: "Saved \(dish). \(fridgeTubs) to the fridge, \(freezerTubs) to the freezer.")
+        guard saved else {
+            return .result(dialog: IntentDialog(LocalizedStringResource("Couldn't save. Check that the phone has free space.")))
+        }
+        // Finish planning reminders before iOS suspends the app.
+        await Reminders.reschedule(store.journal).value
+        return .result(dialog: IntentDialog(LocalizedStringResource("Saved \(dish). Fridge tubs: \(fridgeTubs). Freezer tubs: \(freezerTubs).")))
     }
 }
 
@@ -27,11 +37,15 @@ struct EatFirstIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let now = Date.now
-        let next = Store.shared.journal.openDishes(at: now).first {
-            $0.storage == .fridge && !HistaClock.read($0, at: now).pastSafetyLimit
+        let journal = Store.shared.journal
+        guard let next = journal.eatFirst(at: now) else {
+            if journal.openDishes(at: now).contains(where: { $0.storage == .fridge }) {
+                return .result(dialog: IntentDialog(LocalizedStringResource("Your fridge tubs are marked freeze or toss. Open \(AppInfo.name) to check them.")))
+            }
+            return .result(dialog: IntentDialog(LocalizedStringResource("Nothing in the fridge is waiting.")))
         }
-        guard let next else { return .result(dialog: "Nothing in the fridge is waiting.") }
-        return .result(dialog: "\(next.name). \(HistaClock.read(next, at: now).usedText).")
+        let used = HistaClock.read(next, at: now).usedText
+        return .result(dialog: IntentDialog(LocalizedStringResource("\(next.displayName). \(used).")))
     }
 }
 

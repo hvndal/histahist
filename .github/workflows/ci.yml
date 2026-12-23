@@ -9,9 +9,22 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test the rules
         run: swift test --package-path Core
+      - name: Check the string catalogs
+        run: python3 scripts/check_strings.py
       - name: Build the app
         run: |
           brew install xcodegen
           xcodegen generate
           xcodebuild -project Histaclock.xcodeproj -scheme Histaclock \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Check every language is in the built app
+        run: |
+          app=build/Build/Products/Debug-iphonesimulator/Histaclock.app
+          missing=0
+          for locale in en-GB de es es-419 ja fr nl it sv pt-BR pl; do
+            if [ ! -f "$app/$locale.lproj/Localizable.strings" ]; then
+              echo "::error::$locale.lproj is missing from the built app"
+              missing=1
+            fi
+          done
+          exit $missing

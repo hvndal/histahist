@@ -9,28 +9,36 @@ struct FoodsView: View {
         let count = store.journal.foodsBack(inMonthOf: .now)
         Group {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Foods back this month").font(.footnote.weight(.semibold)).foregroundStyle(Color.muted)
-                Text("\(count)").font(.largeTitle.bold())
-                Text("We count what you add back, not what you cut.").font(.subheadline)
+                Text(String(localized: "Foods back in \(Date.now.formatted(.dateTime.month(.wide)))")).sectionHeading()
+                Text(count.formatted()).font(.largeTitle.bold())
+                Text(String(localized: "We count what you add back, not what you cut.")).font(.subheadline)
             }
             .card()
+            .accessibilityElement(children: .combine)
             ForEach(store.journal.foods) { food in
                 HStack {
-                    Text(food.name).frame(maxWidth: .infinity, alignment: .leading)
-                    Button(food.backSince == nil ? "Trying" : "Back") { toggle(food.id) }
-                        .buttonStyle(.bordered)
+                    Text(food.name).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                    Button { toggle(food.id) } label: {
+                        Label(food.backSince == nil ? String(localized: "Trying") : String(localized: "Back"),
+                              systemImage: food.backSince == nil ? "hourglass" : "checkmark.circle.fill")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .accessibilityLabel(food.backSince == nil
+                        ? String(localized: "\(food.name): trying. Mark as back.")
+                        : String(localized: "\(food.name): back. Mark as trying."))
                 }
                 .card()
             }
             HStack {
-                TextField("Food to try next", text: $newFood).onSubmit(add)
-                Button("Add", action: add)
+                TextField(String(localized: "Food to try next"), text: $newFood).onSubmit(add)
+                Button(String(localized: "Add"), action: add).frame(minWidth: 44, minHeight: 44)
             }
             .card()
-            ShareLink(item: summary) { Text("Make a one-page summary for my doctor") }
+            ShareLink(item: summary) { Text(String(localized: "Make a one-page summary for my doctor")) }
                 .buttonStyle(SecondaryButton())
         }
-        .page("Foods back")
+        .page(String(localized: "Foods back"))
     }
 
     private func add() {
@@ -52,12 +60,16 @@ struct FoodsView: View {
         let back = foods.filter { $0.backSince != nil }.map(\.name)
         let trying = foods.filter { $0.backSince == nil }.map(\.name)
         let hunch = store.journal.hunch()
-        var lines = ["Histaclock summary. These are self-logged patterns, not a diagnosis.",
-                     "Foods back: \(back.isEmpty ? "none yet" : back.joined(separator: ", "))",
-                     "Trying: \(trying.isEmpty ? "none" : trying.joined(separator: ", "))",
-                     "Off days logged: \(hunch.offDays). Fine days logged: \(hunch.fineDays)."]
+        var lines: [String] = [
+            String(localized: "\(AppInfo.name) summary. These are self-logged patterns, not a diagnosis."),
+            back.isEmpty ? String(localized: "Foods back: none yet")
+                : String(localized: "Foods back: \(back.formatted(.list(type: .and)))"),
+            trying.isEmpty ? String(localized: "Trying: none")
+                : String(localized: "Trying: \(trying.formatted(.list(type: .and)))"),
+            String(localized: "Off days logged: \(hunch.offDays). Fine days logged: \(hunch.fineDays)."),
+        ]
         if hunch.isWorthShowing {
-            lines.append("Older leftovers came before \(hunch.offAfterOld) off days and \(hunch.fineAfterOld) fine days.")
+            lines.append(String(localized: "Older leftovers came first on off days: \(hunch.offAfterOld). On fine days: \(hunch.fineAfterOld)."))
         }
         return lines.joined(separator: "\n")
     }

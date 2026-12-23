@@ -1,65 +1,108 @@
 import HistaclockCore
 import SwiftUI
 
+/// Logs a new batch, or corrects the name and times of one already saved.
 struct BatchView: View {
-    private enum Ended: String, CaseIterable {
-        case now = "Just now", one = "1 h ago", three = "3 h ago", custom = "Set a time"
+    private enum Ended: CaseIterable {
+        case now, one, three, custom
+
+        var label: String {
+            switch self {
+            case .now: String(localized: "Just now")
+            case .one: String(localized: "1 h ago")
+            case .three: String(localized: "3 h ago")
+            case .custom: String(localized: "Set a time")
+            }
+        }
     }
 
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var ended = Ended.now
-    @State private var customTime = Date.now
-    @State private var cooling = Cooling.shallowTubs
-    @State private var leftOut = 0.0
+    private let editing: Dish?
+    private let onSaved: () -> Void
+    @State private var name: String
+    @State private var ended: Ended
+    @State private var customTime: Date
+    @State private var cooling: Cooling
+    @State private var leftOut: Double
+    @State private var approximate: Bool
     @State private var fridgeTubs = 2
     @State private var freezerTubs = 0
+
+    init(editing: Dish? = nil, onSaved: @escaping () -> Void = {}) {
+        self.editing = editing
+        self.onSaved = onSaved
+        _name = State(initialValue: editing?.name ?? "")
+        _ended = State(initialValue: editing == nil ? .now : .custom)
+        _customTime = State(initialValue: editing?.cookingEnded ?? .now)
+        _cooling = State(initialValue: editing?.cooling ?? .shallowTubs)
+        _leftOut = State(initialValue: editing?.leftOutHours ?? 0)
+        _approximate = State(initialValue: editing?.approximate ?? false)
+    }
 
     var body: some View {
         NavigationStack {
             Group {
-                TextField("Dish name", text: $name).padding(14)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 12))
-                heading("Cooking ended")
-                chips(Ended.allCases, \.rawValue, $ended)
+                TextField(String(localized: "Dish name"), text: $name)
+                    .padding(14).outlined(radius: Radius.control, depth: 0)
+                Text(String(localized: "Cooking ended")).sectionHeading()
+                if editing == nil {
+                    chips(Ended.allCases, \.label, $ended)
+                }
                 if ended == .custom {
-                    DatePicker("Ended at", selection: $customTime, in: ...Date.now)
+                    DatePicker(String(localized: "Ended at"), selection: $customTime, in: ...Date.now).card()
                 }
-                heading("How it cooled")
+                if editing != nil {
+                    Toggle(String(localized: "The time is approximate"), isOn: $approximate).card()
+                }
+                Text(String(localized: "How it cooled")).sectionHeading()
                 chips(Cooling.allCases, \.label, $cooling)
-                heading("Left out before the fridge")
-                chips([0.0, 1, 2, 3], { $0 == 0 ? "None" : $0 > 2 ? "Over 2 h" : "About \(Int($0)) h" }, $leftOut)
-                if leftOut > 2 {
-                    Text("Food-safety guidance says to toss cooked food left out more than 2 hours.")
-                        .font(.footnote).foregroundStyle(Color(0x7F1D1D))
+                Text(String(localized: "Left out before the fridge")).sectionHeading()
+                chips(leftOutChoices, leftOutLabel, $leftOut)
+                if leftOut > HistaClock.maxCounterHours {
+                    Label(String(localized: "Food-safety guidance says to toss cooked food left out more than 2 hours."),
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Color.warning)
                 }
-                VStack {
-                    Stepper("Tubs for this week: \(fridgeTubs)", value: $fridgeTubs, in: 0...30)
-                    Divider()
-                    Stepper("Tubs for the freezer: \(freezerTubs)", value: $freezerTubs, in: 0...30)
+                if editing == nil {
+                    VStack {
+                        Stepper(String(localized: "Tubs for this week: \(fridgeTubs)"), value: $fridgeTubs, in: 0...30)
+                        Divider()
+                        Stepper(String(localized: "Tubs for the freezer: \(freezerTubs)"), value: $freezerTubs, in: 0...30)
+                    }
+                    .card()
                 }
-                .card()
-                Button("Save batch", action: save).buttonStyle(PrimaryButton())
-                    .disabled(fridgeTubs + freezerTubs == 0)
+                Button(editing == nil ? String(localized: "Save batch") : String(localized: "Save changes"), action: save)
+                    .buttonStyle(PrimaryButton())
+                    .disabled(editing == nil && fridgeTubs + freezerTubs == 0)
             }
-            .page("Batch done")
-            .toolbar { Button("Cancel") { dismiss() } }
+            .page(editing == nil ? String(localized: "Batch done") : String(localized: "Edit dish"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "Cancel")) { dismiss() }
+                }
+            }
         }
+        .fontDesign(.rounded)
     }
 
-    private func heading(_ text: String) -> some View {
-        Text(text).font(.footnote.weight(.semibold)).foregroundStyle(Color.muted)
+    private var leftOutChoices: [Double] {
+        let usual = [0.0, 1, 2, 3]
+        if let hours = editing?.leftOutHours, !usual.contains(hours) { return (usual + [hours]).sorted() }
+        return usual
+    }
+
+    private func leftOutLabel(_ hours: Double) -> String {
+        if hours == 0 { return String(localized: "None") }
+        if hours > HistaClock.maxCounterHours { return String(localized: "Over 2 h") }
+        return String(localized: "About \(hoursText(hours))")
     }
 
     private func chips<T: Hashable>(_ options: [T], _ label: @escaping (T) -> String, _ selection: Binding<T>) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(options, id: \.self) { option in
-                    Chip(label: label(option), selected: selection.wrappedValue == option) { selection.wrappedValue = option }
-                }
+        FlowLayout {
+            ForEach(options, id: \.self) { option in
+                Chip(label: label(option), selected: selection.wrappedValue == option) { selection.wrappedValue = option }
             }
-            .padding(1)
         }
     }
 
@@ -70,10 +113,19 @@ struct BatchView: View {
         case .three: .now.addingTimeInterval(-3 * 3600)
         case .custom: customTime
         }
-        store.update("Saved.") {
-            $0.saveBatch(name: name, cookingEnded: time, cooling: cooling, leftOutHours: leftOut,
-                         approximate: ended != .now, fridgeTubs: fridgeTubs, freezerTubs: freezerTubs)
+        let saved: Bool
+        if let editing {
+            saved = store.update(String(localized: "Saved.")) {
+                $0.editDish(editing.id, name: name, cookingEnded: time, cooling: cooling,
+                            leftOutHours: leftOut, approximate: approximate)
+            }
+        } else {
+            saved = store.update(String(localized: "Saved.")) {
+                $0.saveBatch(name: name, cookingEnded: time, cooling: cooling, leftOutHours: leftOut,
+                             approximate: ended != .now, fridgeTubs: fridgeTubs, freezerTubs: freezerTubs)
+            }
         }
         dismiss()
+        if saved { onSaved() }
     }
 }

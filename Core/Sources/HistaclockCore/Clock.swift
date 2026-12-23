@@ -1,13 +1,22 @@
 import Foundation
 
-public enum Band: String, Sendable {
+public enum Band: String, CaseIterable, Sendable {
     case fresh, soon, toss, frozen
-    public var label: String {
-        switch self {
-        case .fresh: "Fresh"
-        case .soon: "Use soon"
-        case .toss: "Freeze or toss"
-        case .frozen: "Frozen"
+}
+
+/// Which food-safety limit was crossed.
+public enum SafetyLimit: Equatable, Sendable { case leftOut, tooLongInFridge }
+
+/// The mascot's expression. It is never cheerful on a flare day.
+public enum MascotFace: Equatable, Sendable {
+    case happy, meh, worried, asleep, quiet
+
+    public init(band: Band, flareDay: Bool) {
+        switch band {
+        case .toss: self = .worried
+        case .frozen: self = .asleep
+        case .fresh: self = flareDay ? .quiet : .happy
+        case .soon: self = flareDay ? .quiet : .meh
         }
     }
 }
@@ -20,19 +29,17 @@ public struct ClockReading: Equatable, Sendable {
     public let low: Double
     public let high: Double
     public let band: Band
-    /// A food-safety limit was crossed, whatever the estimate says.
-    public let pastSafetyLimit: Bool
+    /// Set when a food-safety limit was crossed, whatever the estimate says.
+    public let safetyLimit: SafetyLimit?
 
-    public var usedText: String {
-        if band == .frozen { return "Clock paused at about \(Int(low.rounded())) fridge-hours" }
-        return "About \(Int(low.rounded()))–\(Int(high.rounded())) of \(Int(HistaClock.budget)) fridge-hours used"
-    }
+    public var pastSafetyLimit: Bool { safetyLimit != nil }
+    public var lowHours: Int { Int(low.rounded()) }
+    public var highHours: Int { Int(high.rounded()) }
 
-    public var safetyText: String? {
-        guard pastSafetyLimit else { return nil }
-        return counterHours > HistaClock.maxCounterHours
-            ? "Left out more than 2 hours. Food-safety guidance says toss it."
-            : "More than 4 days in the fridge. Food-safety guidance says toss it."
+    /// How full the mascot tub is, from 0 to 1.
+    public var fillLevel: Double {
+        if pastSafetyLimit { return 1 }
+        return min(1, max(0, (band == .frozen ? low : high) / HistaClock.budget))
     }
 }
 
@@ -63,16 +70,17 @@ public enum HistaClock {
         let used = counter * counterWeight + fridge + coolingPenalty(dish.cooling)
         let low = dish.approximate ? used * 0.9 : used
         let high = used * (dish.approximate ? 1.35 : 1.25)
-        let unsafe = counter > maxCounterHours || fridge >= maxFridgeHours
+        let limit: SafetyLimit? = counter > maxCounterHours ? .leftOut
+            : fridge >= maxFridgeHours ? .tooLongInFridge : nil
 
         let band: Band
-        if unsafe { band = .toss }
+        if limit != nil { band = .toss }
         else if dish.storage == .freezer { band = .frozen }
         else if high >= budget { band = .toss }
         else if high >= budget / 2 { band = .soon }
         else { band = .fresh }
 
         return ClockReading(counterHours: counter, fridgeHours: fridge, freezerHours: freezer,
-                            low: low, high: high, band: band, pastSafetyLimit: unsafe)
+                            low: low, high: high, band: band, safetyLimit: limit)
     }
 }

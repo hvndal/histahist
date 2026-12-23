@@ -15,7 +15,7 @@ public enum Transfer {
         let iso = ISO8601DateFormatter()
         var rows = [["type", "date", "name_or_mood", "detail"]]
         for dish in journal.dishes {
-            rows.append(["dish", iso.string(from: dish.cookingEnded), dish.title,
+            rows.append(["dish", iso.string(from: dish.cookingEnded), dish.tubs > 1 ? "\(dish.name) × \(dish.tubs)" : dish.name,
                          dish.outcome?.rawValue ?? dish.storage.rawValue])
         }
         for checkIn in journal.checkIns {

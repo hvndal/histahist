@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Original artwork: the Histaclock tub. -->
+  <rect width="1024" height="1024" fill="#BDE3D8"/>
+  <circle cx="512" cy="512" r="410" fill="#DDF0EA"/>
+  <g transform="translate(512 530) scale(14.4) translate(-28 -31)" stroke="#14201C" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M9 17h38l-4 32q-1 4-5 4H18q-4 0-5-4z" transform="translate(0 2.6)" fill="#14201C" stroke="none"/>
+    <path d="M9 17h38l-4 32q-1 4-5 4H18q-4 0-5-4z" fill="#FFFFFF" stroke="none"/>
+    <clipPath id="tub"><path d="M9 17h38l-4 32q-1 4-5 4H18q-4 0-5-4z"/></clipPath>
+    <path d="M0 33q14-4 28 0t28 0V56H0z" fill="#F2A98F" stroke="none" clip-path="url(#tub)"/>
+    <path d="M9 17h38l-4 32q-1 4-5 4H18q-4 0-5-4z" fill="none"/>
+    <rect x="6" y="9" width="44" height="8" rx="4" fill="#F2A98F"/>
+    <circle cx="21" cy="29" r="2.7" fill="#14201C" stroke="none"/>
+    <circle cx="35" cy="29" r="2.7" fill="#14201C" stroke="none"/>
+    <path d="M22 39q6 6.4 12 0" fill="none"/>
+  </g>
+</svg>
