@@ -23,7 +23,16 @@ final class Store {
     private(set) var successCount = 0
     private let url = URL.documentsDirectory.appending(path: "journal.json")
 
-    private init() { load() }
+    private init() {
+        load()
+        #if DEBUG
+        // Sample data for screenshots. It is only saved if something is changed.
+        if Demo.screen != nil {
+            journal = Demo.journal()
+            loadFailed = false
+        }
+        #endif
+    }
 
     /// The saved file exactly as it is, for when it can't be read.
     var savedFile: Data? { try? Data(contentsOf: url) }

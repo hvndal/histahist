@@ -21,11 +21,15 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if onboardingDone {
-                tabs
+            #if DEBUG
+            if let screen = Demo.screen {
+                demo(screen)
             } else {
-                OnboardingView { onboardingDone = true }
+                content
             }
+            #else
+            content
+            #endif
         }
         .task { store.refreshReminders() }
         .sensoryFeedback(.success, trigger: store.successCount)
@@ -34,12 +38,42 @@ struct RootView: View {
         }
     }
 
+    @ViewBuilder private var content: some View {
+        if onboardingDone {
+            tabs
+        } else {
+            OnboardingView { onboardingDone = true }
+        }
+    }
+
+    #if DEBUG
+    @ViewBuilder private func demo(_ screen: String) -> some View {
+        switch screen {
+        case "onboarding": OnboardingView {}
+        case "dish": NavigationStack { DishView(id: store.journal.dishes[0].id) }
+        case "batch": BatchView()
+        case "settings": NavigationStack { SettingsView() }
+        default: tabs
+        }
+    }
+    #endif
+
+    @State private var tab = Self.firstTab
+
+    private static var firstTab: String {
+        #if DEBUG
+        Demo.screen ?? "fridge"
+        #else
+        "fridge"
+        #endif
+    }
+
     private var tabs: some View {
-        TabView {
-            NavigationStack { FridgeView() }.tabItem { Label(String(localized: "Fridge"), systemImage: "refrigerator") }
-            NavigationStack { CheckInView() }.tabItem { Label(String(localized: "Check in"), systemImage: "heart.text.square") }
-            NavigationStack { HunchView() }.tabItem { Label(String(localized: "Hunches"), systemImage: "lightbulb") }
-            NavigationStack { FoodsView() }.tabItem { Label(String(localized: "Foods back"), systemImage: "leaf") }
+        TabView(selection: $tab) {
+            NavigationStack { FridgeView() }.tabItem { Label(String(localized: "Fridge"), systemImage: "refrigerator") }.tag("fridge")
+            NavigationStack { CheckInView() }.tabItem { Label(String(localized: "Check in"), systemImage: "heart.text.square") }.tag("checkin")
+            NavigationStack { HunchView() }.tabItem { Label(String(localized: "Hunches"), systemImage: "lightbulb") }.tag("hunch")
+            NavigationStack { FoodsView() }.tabItem { Label(String(localized: "Foods back"), systemImage: "leaf") }.tag("foods")
         }
         .overlay(alignment: .bottom) {
             ZStack {
