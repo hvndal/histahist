@@ -99,7 +99,7 @@ struct DishActions: View {
     var body: some View {
         // Stack the buttons when large text or a long translation won't fit on one row.
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.small) { buttons.lineLimit(1) }
+            HStack(spacing: Space.small) { buttons.lineLimit(2).multilineTextAlignment(.center) }
             VStack(spacing: Space.small) { buttons }
         }
         .buttonStyle(SecondaryButton())

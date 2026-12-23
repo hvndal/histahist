@@ -17,7 +17,7 @@ shot() { # name screen language locale appearance
   xcrun simctl ui "$udid" appearance "$5"
   xcrun simctl terminate "$udid" $id 2>/dev/null || true
   xcrun simctl launch "$udid" $id -demoScreen "$2" -AppleLanguages "($3)" -AppleLocale "$4"
-  sleep 8
+  sleep 20
   xcrun simctl io "$udid" screenshot --type=jpeg "$out/$1.jpg"
 }
 
