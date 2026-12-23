@@ -1,0 +1,17 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the rules
+        run: swift test --package-path Core
+      - name: Build the app
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project Histaclock.xcodeproj -scheme Histaclock \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
