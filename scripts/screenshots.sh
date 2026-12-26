@@ -7,7 +7,8 @@ udid=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
 found = [d for r, ds in sorted(json.load(sys.stdin)["devices"].items()) if "iOS" in r
          for d in ds if d["name"].startswith("iPhone")]
-print(found[-1]["udid"])')
+pro = [d for d in found if d["name"].endswith(" Pro")]
+print((pro or found)[-1]["udid"])')
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
@@ -20,6 +21,9 @@ shot() { # name screen language locale appearance
   sleep 20
   xcrun simctl io "$udid" screenshot --type=jpeg "$out/$1.jpg"
 }
+
+# The first launch on a fresh simulator is slow, so warm it up.
+xcrun simctl launch "$udid" $id && sleep 30
 
 for screen in onboarding fridge dish batch checkin hunch foods settings; do
   shot "en-$screen" "$screen" en en_US light

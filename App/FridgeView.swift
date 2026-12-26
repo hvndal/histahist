@@ -76,15 +76,14 @@ private struct HeroCard: View {
     let reading: ClockReading
 
     var body: some View {
-        VStack(spacing: Space.large) {
+        VStack(spacing: Space.medium) {
             NavigationLink { DishView(id: dish.id) } label: {
-                VStack(spacing: Space.medium) {
+                VStack(spacing: Space.small) {
                     Text(String(localized: "What to eat first")).font(.subheadline.weight(.heavy))
-                    LiquidOrb(level: reading.fillLevel, color: reading.band.ringColor, emoji: foodEmoji(dish.name), size: 170)
-                    Text(dish.title).font(.title.weight(.heavy)).multilineTextAlignment(.center)
+                    LiquidOrb(level: reading.fillLevel, color: reading.band.ringColor, emoji: foodEmoji(dish.name), size: 112)
+                    Text(dish.title).font(.title2.weight(.heavy)).multilineTextAlignment(.center)
                     Text(reading.leftText).font(.title3.weight(.bold)).contentTransition(.numericText())
                     Badge(reading: reading)
-                    Text(reading.usedText).font(.footnote)
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
@@ -94,7 +93,7 @@ private struct HeroCard: View {
             .buttonStyle(.plain)
             DishActions(dish: dish, reading: reading)
         }
-        .padding(22)
+        .padding(18)
         .background(
             LinearGradient(colors: [Color(0x0E5C54), Color(0x123A5E), Color(0x3B2A6B)],
                            startPoint: .topLeading, endPoint: .bottomTrailing),
@@ -210,7 +209,6 @@ struct DishView: View {
                     }
                     .card()
                     DishActions(dish: dish, reading: reading)
-                    SiriTipView(intent: AteDishIntent())
                 } else {
                     Text(String(localized: "All done with this one.")).card()
                 }
