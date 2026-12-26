@@ -17,16 +17,17 @@ extension Color {
         self.init(uiColor: UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? dark : light) })
     }
 
-    static let page = Color(light: 0xDDF0EA, dark: 0x0E1815)
-    static let surface = Color(light: 0xFFFFFF, dark: 0x1A2925)
-    static let ink = Color(light: 0x14201C, dark: 0xEAF4F0)
-    static let muted = Color(light: 0x33433E, dark: 0xB4C7C0)
-    static let brand = Color(light: 0x0F5F58, dark: 0x7FD3C4)
-    static let outline = Color(light: 0x14201C, dark: 0x74948A)
-    static let shade = Color(light: 0x14201C, dark: 0x050A09)
-    /// Text on an ink-filled control.
-    static let inverse = Color(light: 0xFFFFFF, dark: 0x14201C)
-    static let warning = Color(light: 0x7F1D1D, dark: 0xFCA5A5)
+    // Histaclock identity: warm paper, deep teal, and one freshness ring.
+    static let page = Color(light: 0xF7F5F0, dark: 0x0F1413)
+    static let surface = Color(light: 0xFFFFFF, dark: 0x1B2221)
+    static let ink = Color(light: 0x17211F, dark: 0xEEF3F1)
+    static let muted = Color(light: 0x4C5A57, dark: 0xA9B8B4)
+    static let brand = Color(light: 0x0E5C54, dark: 0x5FD0BD)
+    static let tint = Color(light: 0xE3EFEC, dark: 0x233430)
+    static let outline = Color(light: 0xD8DDD9, dark: 0x35423F)
+    /// Text on a brand-filled control.
+    static let inverse = Color(light: 0xFFFFFF, dark: 0x07211D)
+    static let warning = Color(light: 0xA1211B, dark: 0xFF9C94)
 }
 
 enum Space {
@@ -37,8 +38,8 @@ enum Space {
 }
 
 enum Radius {
-    static let control: CGFloat = 16
-    static let card: CGFloat = 20
+    static let control: CGFloat = 26
+    static let card: CGFloat = 26
 }
 
 extension Band {
@@ -80,29 +81,27 @@ extension Badge {
     }
 }
 
-/// The bold outline and offset shadow shared by cards and buttons.
-private struct Outlined: ViewModifier {
+private struct Surface: ViewModifier {
     let fill: Color
     let radius: CGFloat
-    let depth: CGFloat
+    @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
             .background(fill, in: shape)
-            .overlay(shape.strokeBorder(Color.outline, lineWidth: 2))
-            .background(shape.fill(Color.shade).offset(y: depth))
-            .padding(.bottom, depth)
+            // An edge appears only when the person asks for more contrast.
+            .overlay(shape.strokeBorder(Color.ink.opacity(contrast == .increased ? 0.6 : 0), lineWidth: 1))
     }
 }
 
 extension View {
-    func outlined(fill: Color = .surface, radius: CGFloat = Radius.card, depth: CGFloat = 4) -> some View {
-        modifier(Outlined(fill: fill, radius: radius, depth: depth))
+    func surface(fill: Color = .surface, radius: CGFloat = Radius.card) -> some View {
+        modifier(Surface(fill: fill, radius: radius))
     }
 
     func card() -> some View {
-        frame(maxWidth: .infinity, alignment: .leading).padding(Space.large).outlined()
+        frame(maxWidth: .infinity, alignment: .leading).padding(20).surface()
     }
 
     /// The shared scrolling page layout. `heading` replaces the title shown at the top of the page.
@@ -139,13 +138,13 @@ private struct PressableBody: View {
     var body: some View {
         let pressed = configuration.isPressed
         configuration.label
-            .font(primary ? .headline : .subheadline.weight(.semibold))
+            .font(.headline)
             .multilineTextAlignment(.center)
             .padding(.horizontal, Space.small).padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: primary ? 52 : 44)
-            .foregroundStyle(primary ? Color.inverse : Color.ink)
-            .outlined(fill: primary ? .ink : .surface, radius: Radius.control, depth: pressed ? 1 : 3)
-            .offset(y: pressed && !reduceMotion ? 2 : 0)
+            .foregroundStyle(primary ? Color.inverse : Color.brand)
+            .surface(fill: primary ? .brand : .tint, radius: Radius.control)
+            .scaleEffect(pressed && !reduceMotion ? 0.98 : 1)
             .opacity(isEnabled ? (pressed ? 0.85 : 1) : 0.45)
             .animation(reduceMotion ? nil : .spring(duration: 0.2), value: pressed)
             .contentShape(Rectangle())
@@ -177,8 +176,8 @@ struct Chip: View {
             }
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 44)
-            .background(selected ? Color.ink : Color.surface, in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.outline, lineWidth: 2))
+            .background(selected ? Color.brand : Color.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(selected ? Color.brand : Color.outline, lineWidth: 1))
             .foregroundStyle(selected ? Color.inverse : Color.ink)
         }
         .buttonStyle(.plain)

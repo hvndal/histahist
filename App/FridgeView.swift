@@ -9,30 +9,54 @@ struct FridgeView: View {
         // Redraw every minute so the clocks keep moving.
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let dishes = store.journal.openDishes(at: context.date)
-            let flareDay = store.journal.isFlareDay(context.date)
             Group {
                 if store.loadFailed {
                     Text(String(localized: "Your saved file couldn't be read, so nothing is being changed. Restore from an export."))
                         .foregroundStyle(Color.warning).card()
                 }
-                Button(String(localized: "Batch done")) { addingBatch = true }.buttonStyle(PrimaryButton())
                 if dishes.isEmpty {
-                    VStack(spacing: Space.medium) {
-                        TubMascot(level: 0, face: flareDay ? .quiet : .happy, band: .fresh, size: 96)
-                            .accessibilityHidden(true)
+                    VStack(spacing: Space.large) {
+                        BrandMark()
                         Text(String(localized: "Your fridge is clear. Tap Batch done after you cook."))
                             .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
                     .card()
                 }
-                ForEach(dishes) { dish in
-                    DishCard(dish: dish, reading: HistaClock.read(dish, at: context.date), flareDay: flareDay)
+                let first = store.journal.eatFirst(at: context.date)
+                if let first {
+                    Text(String(localized: "What to eat first")).sectionHeading()
+                    let reading = HistaClock.read(first, at: context.date)
+                    VStack(spacing: Space.large) {
+                        DishRow(dish: first, reading: reading, ringSize: 72)
+                        DishActions(dish: first, reading: reading)
+                    }
+                    .card()
+                }
+                let rest = dishes.filter { $0.id != first?.id }
+                if !rest.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(rest) { dish in
+                            DishRow(dish: dish, reading: HistaClock.read(dish, at: context.date))
+                                .padding(.horizontal, 20).padding(.vertical, 14)
+                                .contextMenu {
+                                    DishButtons(dish: dish, reading: HistaClock.read(dish, at: context.date))
+                                }
+                            if dish.id != rest.last?.id { Divider().padding(.leading, 20) }
+                        }
+                    }
+                    .surface()
                 }
                 Text(String(localized: "\(AppInfo.name) estimates how much a dish has aged. It doesn't measure histamine."))
-                    .font(.caption).foregroundStyle(Color.muted)
+                    .font(.footnote).foregroundStyle(Color.muted)
             }
-            .page(String(localized: "Fridge"), heading: heading(dishes, flareDay: flareDay))
+            .page(String(localized: "Fridge"))
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button(String(localized: "Batch done")) { addingBatch = true }
+                .buttonStyle(PrimaryButton())
+                .padding(.horizontal, Space.page).padding(.vertical, Space.small)
+                .background(Color.page)
         }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -46,66 +70,64 @@ struct FridgeView: View {
         }
         .sheet(isPresented: $addingBatch) { BatchView() }
     }
-
-    private func heading(_ dishes: [Dish], flareDay: Bool) -> String {
-        let tubs = dishes.reduce(0) { $0 + $1.tubs }
-        if tubs == 0 { return String(localized: "Fridge") }
-        return flareDay ? String(localized: "\(tubs) tubs waiting") : String(localized: "Hi! \(tubs) tubs waiting")
-    }
 }
 
-private struct DishCard: View {
+private struct DishRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let dish: Dish
     let reading: ClockReading
-    let flareDay: Bool
+    var ringSize: CGFloat = 48
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.medium))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
-        VStack(alignment: .leading, spacing: Space.medium) {
-            NavigationLink { DishView(id: dish.id) } label: {
-                layout {
-                    TubMascot(reading: reading, flareDay: flareDay)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(dish.title).font(.headline)
-                        Badge(reading: reading)
-                        Text(reading.usedText).font(.subheadline).foregroundStyle(Color.muted)
-                        if let warning = reading.safetyText {
-                            Text(warning).font(.footnote.weight(.semibold)).foregroundStyle(Color.warning)
-                        }
-                        Text(String(localized: "\(dish.storage.label) · cooked \(dish.cookingEnded.formatted(.dateTime.weekday().hour().minute()))"))
-                            .font(.caption).foregroundStyle(Color.muted)
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Space.large))
+        NavigationLink { DishView(id: dish.id) } label: {
+            layout {
+                FreshnessRing(reading: reading, size: ringSize)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(dish.title).font(.headline)
+                    Badge(reading: reading)
+                    Text(reading.usedText).font(.subheadline).foregroundStyle(Color.muted)
+                    if let warning = reading.safetyText {
+                        Text(warning).font(.footnote.weight(.semibold)).foregroundStyle(Color.warning)
                     }
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .contentShape(Rectangle())
-                .accessibilityElement(children: .combine)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold))
+                    .foregroundStyle(Color.muted).accessibilityHidden(true)
             }
-            .buttonStyle(.plain)
-            DishActions(dish: dish, reading: reading)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
         }
-        .card()
+        .buttonStyle(.plain)
     }
 }
 
 struct DishActions: View {
-    @Environment(Store.self) private var store
     let dish: Dish
     let reading: ClockReading
 
     var body: some View {
         // Stack the buttons when large text or a long translation won't fit on one row.
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.small) { buttons.lineLimit(2).multilineTextAlignment(.center) }
-            VStack(spacing: Space.small) { buttons }
+            HStack(spacing: Space.small) {
+                DishButtons(dish: dish, reading: reading).lineLimit(2).multilineTextAlignment(.center)
+            }
+            VStack(spacing: Space.small) { DishButtons(dish: dish, reading: reading) }
         }
         .buttonStyle(SecondaryButton())
     }
+}
 
-    @ViewBuilder private var buttons: some View {
+/// The ways to finish or move a dish, used as buttons and in the long-press menu.
+struct DishButtons: View {
+    @Environment(Store.self) private var store
+    let dish: Dish
+    let reading: ClockReading
+
+    var body: some View {
         if dish.storage == .freezer && !reading.pastSafetyLimit {
             Button(String(localized: "Move to fridge")) {
                 store.update(String(localized: "Back in the fridge. Clock running.")) {
@@ -140,7 +162,7 @@ struct DishView: View {
                 if let dish = current {
                     let reading = HistaClock.read(dish, at: context.date)
                     VStack(alignment: .leading, spacing: Space.medium) {
-                        TubMascot(reading: reading, flareDay: store.journal.isFlareDay(context.date), size: 120)
+                        FreshnessRing(reading: reading, size: 140)
                             .frame(maxWidth: .infinity)
                         Badge(reading: reading)
                         Text(reading.usedText).font(.headline)

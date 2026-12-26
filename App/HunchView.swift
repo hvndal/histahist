@@ -7,7 +7,7 @@ struct HunchView: View {
 
     var body: some View {
         let hunch = store.journal.hunch()
-        Group {
+        VStack(alignment: .leading, spacing: Space.medium) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(String(localized: "Your off days so far")).sectionHeading()
                 Text(hunch.offDays.formatted()).font(.largeTitle.bold())
@@ -43,8 +43,7 @@ struct HunchView: View {
                 }
             } else {
                 VStack(spacing: Space.medium) {
-                    TubMascot(level: 0.4, face: store.journal.isFlareDay(.now) ? .quiet : .meh, band: .soon)
-                        .accessibilityHidden(true)
+                    BrandMark(size: 64)
                     Text(String(localized: "No hunch yet. It takes at least \(Hunch.minimumDays) off days and \(Hunch.minimumDays) fine days, and a real difference between them."))
                         .font(.subheadline)
                         .multilineTextAlignment(.center)
@@ -53,6 +52,5 @@ struct HunchView: View {
                 .card()
             }
         }
-        .page(String(localized: "Hunches"))
     }
 }

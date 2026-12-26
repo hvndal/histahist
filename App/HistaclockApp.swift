@@ -62,9 +62,21 @@ struct RootView: View {
 
     private static var firstTab: String {
         #if DEBUG
-        Demo.screen ?? "fridge"
+        switch Demo.screen {
+        case "hunch", "foods": "insights"
+        case let screen?: screen
+        case nil: "fridge"
+        }
         #else
         "fridge"
+        #endif
+    }
+
+    private static var startsOnFoods: Bool {
+        #if DEBUG
+        Demo.screen == "foods"
+        #else
+        false
         #endif
     }
 
@@ -72,8 +84,8 @@ struct RootView: View {
         TabView(selection: $tab) {
             NavigationStack { FridgeView() }.tabItem { Label(String(localized: "Fridge"), systemImage: "refrigerator") }.tag("fridge")
             NavigationStack { CheckInView() }.tabItem { Label(String(localized: "Check in"), systemImage: "heart.text.square") }.tag("checkin")
-            NavigationStack { HunchView() }.tabItem { Label(String(localized: "Hunches"), systemImage: "lightbulb") }.tag("hunch")
-            NavigationStack { FoodsView() }.tabItem { Label(String(localized: "Foods back"), systemImage: "leaf") }.tag("foods")
+            NavigationStack { InsightsView(showFoods: Self.startsOnFoods) }
+                .tabItem { Label(String(localized: "Insights"), systemImage: "chart.bar") }.tag("insights")
         }
         .overlay(alignment: .bottom) {
             ZStack {

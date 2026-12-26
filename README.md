@@ -8,7 +8,7 @@ Histaclock estimates how much a dish has aged. It does not measure histamine, an
 ## What's in it
 
 - A clock per dish with fridge, freezer and left-out time, and food-safety limits that override the estimate.
-- A tub mascot whose fill shows the clock and whose face shows the state. It is never cheerful on a flare day.
+- One identity: the freshness ring, which is the logo, the app icon and every dish's status. Deep teal on warm paper, SF Rounded.
 - A short introduction. The not-medical-advice step cannot be skipped.
 - Optional local reminders (what to eat first, evening check-in), planned 14 days ahead and rebuilt whenever
   data changes or the app is opened. The check-in reminder never names food.
@@ -31,7 +31,7 @@ Set your own bundle ID and signing team before running on a phone.
 ## Layout
 
 - `Core/` - the rules, with no UI and no user-facing text. Tested on macOS or Linux.
-- `App/` - SwiftUI screens, `Theme.swift` (design system), `Mascot.swift`, string catalogs, app icon.
+- `App/` - SwiftUI screens, `Theme.swift` (design system), `Ring.swift`, string catalogs, app icon.
 - `scripts/` - string catalog check and app icon source.
 
 ## Test

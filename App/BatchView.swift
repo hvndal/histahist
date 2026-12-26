@@ -44,7 +44,14 @@ struct BatchView: View {
         NavigationStack {
             Group {
                 TextField(String(localized: "Dish name"), text: $name)
-                    .padding(14).outlined(radius: Radius.control, depth: 0)
+                    .padding(14).surface(radius: Radius.control)
+                if editing == nil && !recent.isEmpty {
+                    FlowLayout {
+                        ForEach(recent, id: \.self) { dish in
+                            Chip(label: dish, selected: name == dish) { name = dish }
+                        }
+                    }
+                }
                 Text(String(localized: "Cooking ended")).sectionHeading()
                 if editing == nil {
                     chips(Ended.allCases, \.label, $ended)
@@ -72,9 +79,6 @@ struct BatchView: View {
                     }
                     .card()
                 }
-                Button(editing == nil ? String(localized: "Save batch") : String(localized: "Save changes"), action: save)
-                    .buttonStyle(PrimaryButton())
-                    .disabled(editing == nil && fridgeTubs + freezerTubs == 0)
             }
             .page(editing == nil ? String(localized: "Batch done") : String(localized: "Edit dish"))
             .toolbar {
@@ -82,8 +86,28 @@ struct BatchView: View {
                     Button(String(localized: "Cancel")) { dismiss() }
                 }
             }
+            .safeAreaInset(edge: .bottom) {
+                Button(editing == nil ? String(localized: "Save batch") : String(localized: "Save changes"), action: save)
+                    .buttonStyle(PrimaryButton())
+                    .disabled(editing == nil && fridgeTubs + freezerTubs == 0)
+                    .padding(.horizontal, Space.page).padding(.vertical, Space.small)
+                    .background(Color.page)
+            }
+            .onAppear(perform: fillFromLastTime)
         }
         .fontDesign(.rounded)
+    }
+
+    /// The last few dish names, newest first, so a repeat batch is one tap.
+    private var recent: [String] {
+        var seen = Set<String>()
+        return store.journal.dishes.sorted { $0.cookingEnded > $1.cookingEnded }
+            .map(\.name).filter { seen.insert($0).inserted }.prefix(3).map { $0 }
+    }
+
+    private func fillFromLastTime() {
+        guard editing == nil, let last = store.journal.dishes.max(by: { $0.cookingEnded < $1.cookingEnded }) else { return }
+        cooling = last.cooling
     }
 
     private var leftOutChoices: [Double] {

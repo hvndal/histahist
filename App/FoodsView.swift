@@ -7,7 +7,7 @@ struct FoodsView: View {
 
     var body: some View {
         let count = store.journal.foodsBack(inMonthOf: .now)
-        Group {
+        VStack(alignment: .leading, spacing: Space.medium) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(String(localized: "Foods back in \(Date.now.formatted(.dateTime.month(.wide)))")).sectionHeading()
                 Text(count.formatted()).font(.largeTitle.bold())
@@ -38,7 +38,6 @@ struct FoodsView: View {
             ShareLink(item: summary) { Text(String(localized: "Make a one-page summary for my doctor")) }
                 .buttonStyle(SecondaryButton())
         }
-        .page(String(localized: "Foods back"))
     }
 
     private func add() {

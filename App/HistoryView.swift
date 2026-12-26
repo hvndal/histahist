@@ -6,7 +6,6 @@ struct HistoryView: View {
 
     var body: some View {
         let dishes = store.journal.history
-        let flareDay = store.journal.isFlareDay(.now)
         LazyVStack(alignment: .leading, spacing: Space.medium) {
             if dishes.isEmpty {
                 Text(String(localized: "Finished dishes show up here.")).card()
@@ -14,7 +13,7 @@ struct HistoryView: View {
             ForEach(dishes) { dish in
                 let closed = dish.closedAt ?? .now
                 HStack(spacing: 14) {
-                    TubMascot(reading: HistaClock.read(dish, at: closed), flareDay: flareDay, size: 56)
+                    FreshnessRing(reading: HistaClock.read(dish, at: closed), size: 44)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(dish.displayName).font(.headline)

@@ -50,7 +50,7 @@ struct CheckInView: View {
     }
 }
 
-/// Quiet and dark on purpose: no mascot, no motion, nothing more to answer.
+/// Quiet and dark on purpose: no motion, nothing more to answer.
 private struct FlareView: View {
     @Environment(\.dismiss) private var dismiss
 
