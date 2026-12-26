@@ -116,7 +116,7 @@ extension View {
             .padding(Space.page)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color.page)
+        .background(AliveBackground())
         .foregroundStyle(Color.ink)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)

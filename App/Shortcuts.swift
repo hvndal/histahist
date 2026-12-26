@@ -49,11 +49,116 @@ struct EatFirstIntent: AppIntent {
     }
 }
 
+/// A tub in the fridge that Siri can name.
+struct DishEntity: AppEntity {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: LocalizedStringResource("Dish"))
+    static let defaultQuery = DishQuery()
+
+    let id: UUID
+    let name: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+}
+
+struct DishQuery: EntityStringQuery {
+    @MainActor private var waiting: [DishEntity] {
+        Store.shared.journal.openDishes(at: .now).filter { $0.storage == .fridge }
+            .map { DishEntity(id: $0.id, name: $0.displayName) }
+    }
+
+    @MainActor func entities(for identifiers: [UUID]) async throws -> [DishEntity] {
+        waiting.filter { identifiers.contains($0.id) }
+    }
+
+    @MainActor func entities(matching string: String) async throws -> [DishEntity] {
+        waiting.filter { $0.name.localizedStandardContains(string) }
+    }
+
+    @MainActor func suggestedEntities() async throws -> [DishEntity] { waiting }
+}
+
+struct AteDishIntent: AppIntent {
+    static let title: LocalizedStringResource = "Ate a dish"
+
+    @Parameter(title: "Dish") var dish: DishEntity
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let store = Store.shared
+        guard let found = store.journal.dishes.first(where: { $0.id == dish.id && $0.outcome == nil }) else {
+            return .result(dialog: IntentDialog(LocalizedStringResource("I couldn't find that dish.")))
+        }
+        let unsafe = HistaClock.read(found, at: .now).pastSafetyLimit
+        guard store.update(nil, { $0.finishTub(found.id, tossed: false, at: .now) }) else {
+            return .result(dialog: IntentDialog(LocalizedStringResource("Couldn't save. Check that the phone has free space.")))
+        }
+        await Reminders.reschedule(store.journal).value
+        if unsafe {
+            return .result(dialog: IntentDialog(LocalizedStringResource("Logged. \(dish.name) was past a food-safety limit, so throw the rest away.")))
+        }
+        return .result(dialog: IntentDialog(LocalizedStringResource("Logged \(dish.name) as eaten.")))
+    }
+}
+
+struct FreezeDishIntent: AppIntent {
+    static let title: LocalizedStringResource = "Freeze a dish"
+
+    @Parameter(title: "Dish") var dish: DishEntity
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let store = Store.shared
+        var moved = false
+        let saved = store.update(nil) { moved = $0.move(dish.id, to: .freezer, at: .now) }
+        guard saved, moved else {
+            return .result(dialog: IntentDialog(LocalizedStringResource("\(dish.name) can't be frozen. Open \(AppInfo.name) to check it.")))
+        }
+        await Reminders.reschedule(store.journal).value
+        return .result(dialog: IntentDialog(LocalizedStringResource("\(dish.name) is in the freezer. Clock paused.")))
+    }
+}
+
+enum MoodChoice: String, AppEnum {
+    case fine, off, flare
+
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: LocalizedStringResource("Feeling"))
+    static let caseDisplayRepresentations: [MoodChoice: DisplayRepresentation] = [
+        .fine: DisplayRepresentation(title: LocalizedStringResource("Fine")),
+        .off: DisplayRepresentation(title: LocalizedStringResource("A bit off")),
+        .flare: DisplayRepresentation(title: LocalizedStringResource("Flare")),
+    ]
+}
+
+struct CheckInIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log how I feel"
+
+    @Parameter(title: "Feeling") var feeling: MoodChoice
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let mood = Mood(rawValue: feeling.rawValue) ?? .off
+        let store = Store.shared
+        guard store.update(nil, haptic: false, { $0.checkIns.append(CheckIn(date: .now, mood: mood)) }) else {
+            return .result(dialog: IntentDialog(LocalizedStringResource("Couldn't save. Check that the phone has free space.")))
+        }
+        await Reminders.reschedule(store.journal).value
+        if mood == .flare {
+            return .result(dialog: IntentDialog(LocalizedStringResource("Flare logged.")))
+        }
+        return .result(dialog: IntentDialog(LocalizedStringResource("Check-in saved.")))
+    }
+}
+
 struct HistaclockShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: BatchDoneIntent(), phrases: ["\(.applicationName) batch done"],
                     shortTitle: "Batch done", systemImageName: "takeoutbag.and.cup.and.straw")
         AppShortcut(intent: EatFirstIntent(), phrases: ["What should I eat first in \(.applicationName)"],
                     shortTitle: "Eat first", systemImageName: "fork.knife")
+        AppShortcut(intent: AteDishIntent(), phrases: ["\(.applicationName) ate \(\.$dish)", "\(.applicationName) I ate something"],
+                    shortTitle: "Ate a dish", systemImageName: "checkmark.circle")
+        AppShortcut(intent: FreezeDishIntent(), phrases: ["\(.applicationName) freeze \(\.$dish)", "\(.applicationName) freeze something"],
+                    shortTitle: "Freeze a dish", systemImageName: "snowflake")
+        AppShortcut(intent: CheckInIntent(), phrases: ["\(.applicationName) check in", "Log how I feel in \(.applicationName)"],
+                    shortTitle: "Check in", systemImageName: "heart.text.square")
     }
 }

@@ -109,7 +109,7 @@ def main():
         for match in re.finditer('"', block):
             text = block[match.start():].split('"')[1]
             if text:
-                phrases.add(text.replace("\\(.applicationName)", "${applicationName}"))
+                phrases.add(text.replace("\\(.applicationName)", "${applicationName}").replace("\\(\\.$dish)", "${dish}"))
                 break
     if phrases != set(shortcuts):
         errors.append(f"AppShortcuts.xcstrings has {sorted(shortcuts)}, code has {sorted(phrases)}")

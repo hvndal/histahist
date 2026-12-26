@@ -43,6 +43,8 @@ struct BatchView: View {
     var body: some View {
         NavigationStack {
             Group {
+                LiquidOrb(level: 0.12, color: Color(0x1FA58E), emoji: foodEmoji(name), size: 120)
+                    .frame(maxWidth: .infinity)
                 TextField(String(localized: "Dish name"), text: $name)
                     .padding(14).surface(radius: Radius.control)
                 if editing == nil && !recent.isEmpty {

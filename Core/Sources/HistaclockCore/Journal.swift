@@ -49,6 +49,19 @@ public struct Journal: Codable, Equatable, Sendable {
         }
     }
 
+    /// Tubs eaten this month before the clock ran out.
+    public func eatenInTime(inMonthOf date: Date, calendar: Calendar = .current) -> Int {
+        dishes.filter { dish in
+            dish.outcome == .ate && dish.closedAt.map { calendar.isDate($0, equalTo: date, toGranularity: .month) } == true
+        }.count
+    }
+
+    /// The worst mood logged on a day, if any.
+    public func worstMood(on date: Date, calendar: Calendar = .current) -> Mood? {
+        let moods = checkIns.filter { calendar.isDate($0.date, inSameDayAs: date) }.map(\.mood)
+        return moods.contains(.flare) ? .flare : moods.contains(.off) ? .off : moods.first
+    }
+
     /// Finished dishes, newest first.
     public var history: [Dish] {
         dishes.filter { $0.outcome != nil }

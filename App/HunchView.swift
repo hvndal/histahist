@@ -1,3 +1,4 @@
+import Charts
 import HistaclockCore
 import SwiftUI
 
@@ -18,6 +19,9 @@ struct HunchView: View {
             }
             .card()
             .accessibilityElement(children: .combine)
+            if hunch.offDays + hunch.fineDays > 0 {
+                HunchChart(hunch: hunch)
+            }
             if hunch.isWorthShowing {
                 VStack(alignment: .leading, spacing: 10) {
                     Badge(text: String(localized: "Hunch, not proof"), symbol: "questionmark.circle.fill",
@@ -53,4 +57,36 @@ struct HunchView: View {
             }
         }
     }
+}
+
+/// How many off and fine days followed older leftovers.
+private struct HunchChart: View {
+    let hunch: Hunch
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var grown = false
+
+    var body: some View {
+        let bars = [
+            (label: String(localized: "Off days"), share: share(hunch.offAfterOld, hunch.offDays), color: Color(0xE8962E)),
+            (label: String(localized: "Fine days"), share: share(hunch.fineAfterOld, hunch.fineDays), color: Color(0x1FA58E)),
+        ]
+        VStack(alignment: .leading, spacing: Space.medium) {
+            Text(String(localized: "Days that followed older leftovers")).sectionHeading()
+            Chart(bars, id: \.label) { bar in
+                BarMark(x: .value(bar.label, grown ? bar.share : 0), y: .value(bar.label, bar.label))
+                    .foregroundStyle(bar.color.gradient)
+                    .cornerRadius(10)
+                    .annotation(position: .trailing) {
+                        Text(bar.share.formatted(.percent.precision(.fractionLength(0)))).font(.caption.weight(.bold))
+                    }
+            }
+            .chartXScale(domain: 0...1.2)
+            .chartXAxis(.hidden)
+            .frame(height: 110)
+        }
+        .card()
+        .onAppear { withAnimation(reduceMotion ? nil : .spring(duration: 1, bounce: 0.3)) { grown = true } }
+    }
+
+    private func share(_ part: Int, _ whole: Int) -> Double { whole == 0 ? 0 : Double(part) / Double(whole) }
 }

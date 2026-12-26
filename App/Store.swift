@@ -134,6 +134,7 @@ final class Store {
         do {
             try Transfer.json(journal).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             Reminders.reschedule(journal)
+            HistaclockShortcuts.updateAppShortcutParameters()
             return true
         } catch {
             show(String(localized: "Couldn't save. Check that the phone has free space."))

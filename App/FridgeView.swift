@@ -1,3 +1,4 @@
+import AppIntents
 import HistaclockCore
 import SwiftUI
 
@@ -25,28 +26,25 @@ struct FridgeView: View {
                 }
                 let first = store.journal.eatFirst(at: context.date)
                 if let first {
-                    Text(String(localized: "What to eat first")).sectionHeading()
-                    let reading = HistaClock.read(first, at: context.date)
-                    VStack(spacing: Space.large) {
-                        DishRow(dish: first, reading: reading, ringSize: 72)
-                        DishActions(dish: first, reading: reading)
-                    }
-                    .card()
+                    HeroCard(dish: first, reading: HistaClock.read(first, at: context.date))
                 }
                 let rest = dishes.filter { $0.id != first?.id }
                 if !rest.isEmpty {
-                    VStack(spacing: 0) {
+                    Text(String(localized: "Your shelf")).sectionHeading()
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Space.medium)], spacing: Space.medium) {
                         ForEach(rest) { dish in
-                            DishRow(dish: dish, reading: HistaClock.read(dish, at: context.date))
-                                .padding(.horizontal, 20).padding(.vertical, 14)
-                                .contextMenu {
-                                    DishButtons(dish: dish, reading: HistaClock.read(dish, at: context.date))
-                                }
-                            if dish.id != rest.last?.id { Divider().padding(.leading, 20) }
+                            let reading = HistaClock.read(dish, at: context.date)
+                            DishTile(dish: dish, reading: reading)
+                                .contextMenu { DishButtons(dish: dish, reading: reading) }
                         }
                     }
-                    .surface()
                 }
+                let saved = store.journal.eatenInTime(inMonthOf: context.date)
+                if saved > 0 {
+                    Label(String(localized: "Eaten in time this month: \(saved)"), systemImage: "sparkles")
+                        .font(.headline).symbolEffect(.bounce, value: saved).card()
+                }
+                SiriTipView(intent: EatFirstIntent())
                 Text(String(localized: "\(AppInfo.name) estimates how much a dish has aged. It doesn't measure histamine."))
                     .font(.footnote).foregroundStyle(Color.muted)
             }
@@ -72,36 +70,66 @@ struct FridgeView: View {
     }
 }
 
-private struct DishRow: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
+/// The one dish to eat next, as large and alive as it gets.
+private struct HeroCard: View {
     let dish: Dish
     let reading: ClockReading
-    var ringSize: CGFloat = 48
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.medium))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: Space.large))
-        NavigationLink { DishView(id: dish.id) } label: {
-            layout {
-                FreshnessRing(reading: reading, size: ringSize)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(dish.title).font(.headline)
+        VStack(spacing: Space.large) {
+            NavigationLink { DishView(id: dish.id) } label: {
+                VStack(spacing: Space.medium) {
+                    Text(String(localized: "What to eat first")).font(.subheadline.weight(.heavy))
+                    LiquidOrb(level: reading.fillLevel, color: reading.band.ringColor, emoji: foodEmoji(dish.name), size: 170)
+                    Text(dish.title).font(.title.weight(.heavy)).multilineTextAlignment(.center)
+                    Text(reading.leftText).font(.title3.weight(.bold)).contentTransition(.numericText())
                     Badge(reading: reading)
-                    Text(reading.usedText).font(.subheadline).foregroundStyle(Color.muted)
-                    if let warning = reading.safetyText {
-                        Text(warning).font(.footnote.weight(.semibold)).foregroundStyle(Color.warning)
-                    }
+                    Text(reading.usedText).font(.footnote)
                 }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold))
-                    .foregroundStyle(Color.muted).accessibilityHidden(true)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
             }
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            DishActions(dish: dish, reading: reading)
+        }
+        .padding(22)
+        .background(
+            LinearGradient(colors: [Color(0x0E5C54), Color(0x123A5E), Color(0x3B2A6B)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .shadow(color: Color(0x123A5E).opacity(0.35), radius: 24, y: 14)
+    }
+}
+
+private struct DishTile: View {
+    let dish: Dish
+    let reading: ClockReading
+
+    var body: some View {
+        NavigationLink { DishView(id: dish.id) } label: {
+            VStack(spacing: Space.small) {
+                LiquidOrb(level: reading.fillLevel, color: reading.band.ringColor, emoji: foodEmoji(dish.name), size: 92)
+                Text(dish.title).font(.headline).multilineTextAlignment(.center)
+                Badge(reading: reading)
+                if reading.band == .fresh || reading.band == .soon {
+                    Text(reading.leftText).font(.footnote).foregroundStyle(Color.muted)
+                }
+                if let warning = reading.safetyText {
+                    Text(warning).font(.caption.weight(.semibold)).foregroundStyle(Color.warning)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .surface()
+            .shadow(color: .black.opacity(0.07), radius: 12, y: 6)
             .accessibilityElement(children: .combine)
         }
         .buttonStyle(.plain)
+        .scrollTransition { content, phase in
+            content.scaleEffect(phase.isIdentity ? 1 : 0.92).opacity(phase.isIdentity ? 1 : 0.6)
+        }
     }
 }
 
@@ -162,7 +190,7 @@ struct DishView: View {
                 if let dish = current {
                     let reading = HistaClock.read(dish, at: context.date)
                     VStack(alignment: .leading, spacing: Space.medium) {
-                        FreshnessRing(reading: reading, size: 140)
+                        LiquidOrb(level: reading.fillLevel, color: reading.band.ringColor, emoji: foodEmoji(dish.name), size: 180)
                             .frame(maxWidth: .infinity)
                         Badge(reading: reading)
                         Text(reading.usedText).font(.headline)
@@ -182,6 +210,7 @@ struct DishView: View {
                     }
                     .card()
                     DishActions(dish: dish, reading: reading)
+                    SiriTipView(intent: AteDishIntent())
                 } else {
                     Text(String(localized: "All done with this one.")).card()
                 }

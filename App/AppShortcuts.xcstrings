@@ -206,6 +206,342 @@
           }
         }
       }
+    },
+    "${applicationName} ate ${dish}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ate ${dish}",
+              "${applicationName} I ate something"
+            ]
+          }
+        },
+        "en-GB" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ate ${dish}",
+              "${applicationName} I ate something"
+            ]
+          }
+        },
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ${dish} gegessen",
+              "${applicationName} ich habe etwas gegessen"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} comí ${dish}",
+              "${applicationName} comí algo"
+            ]
+          }
+        },
+        "es-419" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} comí ${dish}",
+              "${applicationName} comí algo"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で${dish}を食べた",
+              "${applicationName}で何か食べた"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} j'ai mangé ${dish}",
+              "${applicationName} j'ai mangé quelque chose"
+            ]
+          }
+        },
+        "nl" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ${dish} gegeten",
+              "${applicationName} ik heb iets gegeten"
+            ]
+          }
+        },
+        "it" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ho mangiato ${dish}",
+              "${applicationName} ho mangiato qualcosa"
+            ]
+          }
+        },
+        "sv" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} åt ${dish}",
+              "${applicationName} jag åt något"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} comi ${dish}",
+              "${applicationName} comi algo"
+            ]
+          }
+        },
+        "pl" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} zjedzone ${dish}",
+              "${applicationName} coś zjedzone"
+            ]
+          }
+        }
+      }
+    },
+    "${applicationName} freeze ${dish}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} freeze ${dish}",
+              "${applicationName} freeze something"
+            ]
+          }
+        },
+        "en-GB" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} freeze ${dish}",
+              "${applicationName} freeze something"
+            ]
+          }
+        },
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ${dish} einfrieren",
+              "${applicationName} etwas einfrieren"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} congela ${dish}",
+              "${applicationName} congelar algo"
+            ]
+          }
+        },
+        "es-419" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} congela ${dish}",
+              "${applicationName} congelar algo"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で${dish}を冷凍",
+              "${applicationName}で何か冷凍"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} congèle ${dish}",
+              "${applicationName} congeler quelque chose"
+            ]
+          }
+        },
+        "nl" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} vries ${dish} in",
+              "${applicationName} iets invriezen"
+            ]
+          }
+        },
+        "it" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} congela ${dish}",
+              "${applicationName} congela qualcosa"
+            ]
+          }
+        },
+        "sv" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} frys in ${dish}",
+              "${applicationName} frys in något"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} congelar ${dish}",
+              "${applicationName} congelar algo"
+            ]
+          }
+        },
+        "pl" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} zamroź ${dish}",
+              "${applicationName} zamroź coś"
+            ]
+          }
+        }
+      }
+    },
+    "${applicationName} check in" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} check in",
+              "Log how I feel in ${applicationName}"
+            ]
+          }
+        },
+        "en-GB" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} check in",
+              "Log how I feel in ${applicationName}"
+            ]
+          }
+        },
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} Check-in",
+              "Mein Befinden in ${applicationName} eintragen"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} registro",
+              "Anotar cómo me siento en ${applicationName}"
+            ]
+          }
+        },
+        "es-419" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} registro",
+              "Registrar cómo me siento en ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で体調記録",
+              "${applicationName}に体調を記録"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} bilan",
+              "Noter mon état dans ${applicationName}"
+            ]
+          }
+        },
+        "nl" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} check-in",
+              "Noteer hoe ik me voel in ${applicationName}"
+            ]
+          }
+        },
+        "it" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} check-in",
+              "Registra come mi sento in ${applicationName}"
+            ]
+          }
+        },
+        "sv" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} incheckning",
+              "Logga hur jag mår i ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} registro",
+              "Registrar como me sinto no ${applicationName}"
+            ]
+          }
+        },
+        "pl" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} samopoczucie",
+              "Zapisz samopoczucie w ${applicationName}"
+            ]
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

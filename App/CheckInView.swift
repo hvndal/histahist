@@ -1,5 +1,55 @@
+import AppIntents
 import HistaclockCore
 import SwiftUI
+
+extension Mood {
+    var emoji: String {
+        switch self {
+        case .fine: "😊"
+        case .off: "😕"
+        case .flare: "😣"
+        }
+    }
+    var gradient: LinearGradient {
+        let colors: [Color] = switch self {
+        case .fine: [Color(0x14705A), Color(0x0E5C74)]
+        case .off: [Color(0x9A5200), Color(0x8A3B12)]
+        case .flare: [Color(0x5B3A8E), Color(0x33265E)]
+        }
+        return LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing)
+    }
+}
+
+struct Bouncy: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
+            .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.6), value: configuration.isPressed)
+    }
+}
+
+/// The last seven days at a glance.
+private struct WeekStrip: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        HStack {
+            ForEach((0..<7).reversed(), id: \.self) { back in
+                let day = Calendar.current.date(byAdding: .day, value: -back, to: .now) ?? .now
+                let mood = store.journal.worstMood(on: day)
+                VStack(spacing: 6) {
+                    Text(day.formatted(.dateTime.weekday(.narrow))).font(.caption.weight(.bold))
+                    Text(mood?.emoji ?? "·").font(.title2).frame(height: 30)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement()
+                .accessibilityLabel(day.formatted(.dateTime.weekday(.wide)) + ", " + (mood?.label ?? "–"))
+            }
+        }
+        .card()
+    }
+}
 
 struct CheckInView: View {
     @Environment(Store.self) private var store
@@ -15,6 +65,7 @@ struct CheckInView: View {
     var body: some View {
         Group {
             // The food eaten is deliberately not shown, so it can't steer the answer.
+            WeekStrip()
             Text(String(localized: "Anything else going on? Pick these first.")).sectionHeading()
             FlowLayout {
                 ForEach(options, id: \.id) { option in
@@ -29,9 +80,18 @@ struct CheckInView: View {
             }
             Text(String(localized: "Then tap how you feel.")).sectionHeading()
             ForEach(Mood.allCases, id: \.self) { mood in
-                Button { log(mood) } label: { Label(mood.label, systemImage: mood.symbol) }
-                    .buttonStyle(SecondaryButton())
+                Button { log(mood) } label: {
+                    HStack(spacing: Space.large) {
+                        Text(mood.emoji).font(.system(size: 44)).accessibilityHidden(true)
+                        Text(mood.label).font(.title2.weight(.bold)).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 22).padding(.vertical, 14)
+                    .background(mood.gradient, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                }
+                .buttonStyle(Bouncy())
             }
+            SiriTipView(intent: CheckInIntent())
         }
         .page(String(localized: "Check in"), heading: String(localized: "How do you feel right now?"))
         .fullScreenCover(isPresented: $flare) { FlareView() }
